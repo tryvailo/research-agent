@@ -66,3 +66,7 @@
 - `skills/product-research/scripts/rules.py` — все пороги в одном месте
 
 Проверка: `python3 -m pytest`
+
+## Лицензия
+
+[MIT](LICENSE)
