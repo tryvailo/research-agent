@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Сбор кандидатов: appstore, appsumo, github, hn. Затем label соединяет их с оценкой."""
+"""Сбор кандидатов: appstore, appsumo, github, hn, discourse. Затем label соединяет их с оценкой."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,7 @@ from signals import check_date
 AGENT = "research-client"
 TIMEOUT = 20
 PAUSE = 0.5
+TOPIC_PATH = r"(.*?)/t/(?:[^/]*[^/\d][^/]*/)?(\d+)(?:/\d+)?/?"
 
 
 def open_url(url, headers):
@@ -96,6 +97,40 @@ def hn(args, today):
     return items, [refusal] if refusal else [], 1 if text else 0, "До 50 комментариев, много анонсов своих продуктов"
 
 
+def _topic(url):
+    """Вернуть (адрес форума, номер ветки). Форум может стоять в подпапке и на кириллическом домене."""
+    hint = "--url: нужен адрес ветки https://форум/t/название/123"
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").encode("idna").decode("ascii")
+        port = ":%d" % parts.port if parts.port else ""
+    except ValueError as error:
+        raise CollectError(hint) from error
+    match = re.fullmatch(TOPIC_PATH, parts.path)
+    if parts.scheme != "https" or not host or parts.username or not match:
+        raise CollectError(hint)
+    return "https://%s%s%s" % (host, port, match[1]), match[2]
+
+
+def discourse(args, today):
+    """Ветка форума на Discourse: последние страницы, слова автора отдельно от цитат."""
+    site, topic = _topic(args.url)
+    if not re.fullmatch(r"[1-9]\d?", args.pages):
+        raise CollectError("--pages: от 1 до 99")
+    address = "%s/t/%s.json?page=" % (site, topic)
+    parse = lambda t, _: [(collectors.discourse_size(t), collectors.parse_discourse(t, site, args.product, today))]
+    first, problems, read = _fetch_pages([address + "1"], parse)
+    if not first:
+        return [], problems, read, "Ветка не прочитана"
+    total, size = first[0][0]
+    last = max(1, -(-total // size))
+    wanted = [n for n in range(max(1, last - int(args.pages) + 1), last + 1) if n > 1]
+    rest, more, extra = _fetch_pages([address + str(n) for n in wanted], parse) if wanted else ([], [], 0)
+    items = [item for _, posts in first + rest for item in posts]
+    note = "Прочитано сообщений со словами автора: %d из %d в ветке" % (len(items), total)
+    return items, problems + more, read + extra, note
+
+
 def collect(args):
     today = date.today().isoformat()
     since = check_date(args.since or (date.today() - timedelta(days=365)).isoformat(), "--since")
@@ -104,7 +139,7 @@ def collect(args):
     fresh = [i for i in collectors.unique(items) if not i["published_at"] or i["published_at"] >= since]
     store.write_jsonl(args.out, fresh)
     coverage = {
-        "source": args.command_source, "pass": args.command_pass(args), "found": len(fresh),
+        "source": args.command_source(args), "pass": args.command_pass(args), "found": len(fresh),
         "status": "unavailable" if not read else "partial", "period_from": since, "period_to": today,
         "checked_at": today, "note": "; ".join([note] + problems)}
     print(json.dumps({"out": args.out, "coverage": coverage}, ensure_ascii=False, indent=2))
@@ -118,6 +153,10 @@ def label(args):
     return 0
 
 
+def _forum_name(args):
+    return collectors.forum_name(_topic(args.url)[0])
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -127,6 +166,8 @@ def build_parser():
         ("appsumo", "appsumo", appsumo, (("--product", None),), lambda a: "отзывы и вопросы %s" % a.product),
         ("github", "github", github, (("--repo", None),), lambda a: "обращения %s" % a.repo),
         ("hn", "hacker news", hn, (("--query", None),), lambda a: "комментарии: %s" % a.query),
+        ("discourse", _forum_name, discourse, (("--url", None), ("--product", None), ("--pages", "25")),
+         lambda a: "ветка %s" % a.url),
     )
     for name, source, run, options, describe in sites:
         command = commands.add_parser(name)
@@ -134,7 +175,7 @@ def build_parser():
             command.add_argument(option, required=default is None, default=default)
         command.add_argument("--since", help="ГГГГ-ММ-ДД, по умолчанию год назад")
         command.add_argument("--out", required=True)
-        command.set_defaults(handler=collect, run=run, command_source=source, command_pass=describe)
+        command.set_defaults(handler=collect, run=run, command_source=source if callable(source) else lambda _, s=source: s, command_pass=describe)
     joining = commands.add_parser("label")
     for option in ("--candidates", "--labels", "--out"):
         joining.add_argument(option, required=True)

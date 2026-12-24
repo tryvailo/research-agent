@@ -39,6 +39,7 @@
 | `published_at` | Дата или `null`, если неизвестна. Поле нельзя пропустить |
 | `signal_type` | `complaint`, `praise`, `feature_request`, `churn`, `workaround`, `price_objection`, `purchase`, `launch`, `price_change`, `comparison`, `other` |
 | `relevance` | `high`: видно, что автор из целевого сегмента, та же роль и ситуация. `medium`: та же проблема, но роль неизвестна или другая. `low`: другой рынок, хранится, но не считается |
+| `segment_key` | Ключ из `segments` профиля, если сторон несколько. Кто говорит, а не о чём |
 | `status` | `open`, `fixed`, `unknown`. Для `fixed` дай `status_url`. При повторной проверке пропусти поле, если статус не выяснял |
 | `budget` | Только раскрытая сумма и кто её раскрыл |
 | `rating`, `engagement` | Если доступны. Лайки помогают отбору, но не измеряют спрос |

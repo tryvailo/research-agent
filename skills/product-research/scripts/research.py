@@ -53,7 +53,7 @@ def add(root, args):
     target = root / (args.collection + ".jsonl")
     if args.collection == "signals":
         own = data["profile"].get("own_domains") or []
-        items = _parse_batch(raw_items, lambda raw: normalize_signal(raw, own))
+        items = _parse_batch(raw_items, lambda raw: normalize_signal(records.check_segment(raw, data["profile"]), own))
         merged, summary = merge_signals(data["signals"], items)
     else:
         items = _parse_batch(raw_items, lambda raw: PARSERS[args.collection](raw, data))
@@ -104,7 +104,11 @@ def check(root, _args):
 def make_report(root, args):
     day = check_date(args.date, "date")
     path = root / "runs" / day / "report.html"
-    store.write_text(path, report.render(store.load(root), day))
+    data = store.load(root)
+    broken = records.damaged(data)
+    if broken:
+        raise store.StoreError("исправьте записи: %s" % "; ".join(broken))
+    store.write_text(path, report.render(data, day, args.lead))
     show({"report": str(path)})
     return 0
 
@@ -129,6 +133,7 @@ def build_parser():
         commands.add_parser(name).set_defaults(run=handler)
     reporting = commands.add_parser("report")
     reporting.add_argument("--date", default=date.today().isoformat())
+    reporting.add_argument("--lead", default="", help="главный вывод одной-двумя фразами, встанет в начало")
     reporting.set_defaults(run=make_report)
     return parser
 

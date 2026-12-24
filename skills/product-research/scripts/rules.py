@@ -26,7 +26,9 @@ SEGMENT_FACTORS = ("pain", "product_fit", "willingness_to_pay", "channel_access"
 NICHE_FACTORS = ("repeatability", "economic_value", "buyer_access", "common_core", "differentiation", "delivery_ease")
 MODES = {"features": FEATURE_FACTORS, "segments": SEGMENT_FACTORS, "niches": NICHE_FACTORS}
 
-DECISIONS = frozenset({"Build", "Test", "Position", "Monitor", "Defer"})
+# Находка по самому продукту: доказывается проверкой, а не спросом, поэтому баллов у неё нет.
+FIX = "Fix"
+DECISIONS = frozenset({"Build", "Test", "Position", "Monitor", "Defer", FIX})
 EXPERIMENT_RESULTS = frozenset({"confirmed", "rejected", "inconclusive"})
 COVERAGE_STATUSES = frozenset({"ok", "partial", "unavailable"})
 

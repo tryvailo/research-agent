@@ -6,9 +6,12 @@ import json
 import re
 from datetime import datetime
 from html import unescape
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 MAX_TEXT = 4000
-RAW_FIELDS = frozenset({"text", "title", "candidate_id"})
+RAW_FIELDS = frozenset({"text", "title", "quoted", "candidate_id"})
+MAX_QUOTED = 400
 
 
 class CollectError(ValueError):
@@ -99,6 +102,62 @@ def parse_hn(text, subject, today):
         native_id=str(h["objectID"]), author=h["author"], subject=subject, published_at=h["created_at"][:10],
         checked_at=today, title=_plain(h.get("story_title")), text=_plain(h.get("comment_text")))
         for h in _json(text, "Hacker News").get("hits", [])])
+
+
+class _Reply(HTMLParser):
+    """Отделяет слова автора от процитированных. Цитаты бывают вложенными."""
+
+    QUOTES = frozenset({"aside", "blockquote"})
+
+    def __init__(self, page):
+        super().__init__(convert_charrefs=True)
+        self.depth, self.own, self.quoted = 0, [], []
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.depth += tag in self.QUOTES
+
+    def handle_endtag(self, tag):
+        self.depth = max(0, self.depth - (tag in self.QUOTES))
+
+    def handle_data(self, data):
+        (self.quoted if self.depth else self.own).append(data)
+
+
+def _split_reply(page):
+    """Вернуть (свои слова, цитаты). Незакрытая разметка [/quote] тоже отделяет чужое."""
+    reply = _Reply(page)
+    own, quoted = (re.sub(r"\s+", " ", " ".join(parts)).strip() for parts in (reply.own, reply.quoted))
+    broken, _, rest = own.rpartition("[/quote]")
+    # Где кончается незакрытая цитата, неизвестно, поэтому всё после неё чужое.
+    mine, _, unclosed = rest.partition("[quote")
+    return mine.strip(), " ".join((quoted, broken, unclosed)).strip()
+
+
+def forum_name(site):
+    host = urlsplit(site).hostname.encode("ascii").decode("idna")
+    return host[4:] if host.startswith("www.") else host
+
+
+def parse_discourse(text, site, subject, today):
+    data = _json(text, "Форум")
+    if not isinstance(data, dict) or not isinstance(data.get("post_stream"), dict):
+        raise CollectError("Форум: ответ изменился, сообщения не найдены")
+    topic = "%s/t/%s/%s" % (site, data["slug"], data["id"])
+    # post_type 1 - обычное сообщение, остальные создаёт сам форум или модератор.
+    replies = [(p, *_split_reply(p.get("cooked") or "")) for p in data["post_stream"].get("posts", []) if p.get("post_type") == 1]
+    return unique([_candidate(
+        source=forum_name(site), url="%s/%d" % (topic, p["post_number"]),
+        native_id="%s-%s" % (data["id"], p["post_number"]), author=p["username"], subject=subject,
+        published_at=p["created_at"][:10], checked_at=today, title=_plain(data["title"]),
+        text=own[:MAX_TEXT], quoted=quoted[:MAX_QUOTED]) for p, own, quoted in replies if own])
+
+
+def discourse_size(text):
+    """Сколько сообщений в ветке и по сколько их отдаёт форум."""
+    data = _json(text, "Форум")
+    return int(data.get("posts_count") or 0), int(data.get("chunk_size") or 20)
 
 
 def apply_labels(candidates, labels):

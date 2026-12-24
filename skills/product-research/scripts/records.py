@@ -21,9 +21,35 @@ def _choice(raw, field, allowed):
         raise RecordError("%s: %r, допустимо %s" % (field, raw.get(field), ", ".join(sorted(allowed))))
 
 
+def segment_problems(profile):
+    """Ошибки списка сегментов. Он нужен, когда у продукта несколько разных сторон."""
+    segments = profile.get("segments") or []
+    if not isinstance(segments, list) or not all(isinstance(s, dict) for s in segments):
+        return ["profile.segments: нужен список объектов key, name, job"]
+    broken = [s for s in segments
+              if not all(isinstance(s.get(f), str) and s[f].strip() for f in ("key", "name", "job"))]
+    keys = [s.get("key") for s in segments if s not in broken]
+    found = ["profile.segments: у каждого сегмента заполните key, name, job"] if broken else []
+    return found + (["profile.segments: key повторяется"] if len(set(keys)) < len(keys) else [])
+
+
+def check_segment(raw, profile):
+    """Вернуть запись, если её сегмент описан в профиле."""
+    key = raw.get("segment_key") if isinstance(raw, dict) else None
+    if not key:
+        return raw
+    wrong = segment_problems(profile)
+    known = [] if wrong else [s["key"] for s in profile.get("segments") or []]
+    if key not in known:
+        raise RecordError("segment_key: %r нет в profile.segments (%s)" % (key, ", ".join(known) or "список пуст"))
+    return raw
+
+
 def opportunity(raw, data):
-    _require(raw, ("opportunity_id", "title", "segment", "job", "problem"))
     _choice(raw, "decision", rules.DECISIONS)
+    fields = ("proof", "solution") if scoring.is_fix(raw) else ("segment", "job")
+    _require(raw, ("opportunity_id", "title", "problem") + fields)
+    check_segment(raw, data["profile"])
     if raw.get("review_on"):
         check_date(raw["review_on"], "review_on")
     for field in ("signal_ids", "counter_signal_ids"):
@@ -31,7 +57,8 @@ def opportunity(raw, data):
             raise RecordError("%s: нужен список" % field)
     scoring.resolve(raw.get("counter_signal_ids", []), data["signals"])
     scoring.evaluate(raw, data["signals"], [])
-    return dict(raw)
+    # У исправления режима нет, но база хранит его у каждой карточки.
+    return {**raw, "mode": "features"} if scoring.is_fix(raw) else dict(raw)
 
 
 def experiment(raw, data):
@@ -102,13 +129,44 @@ def _card_gaps(item, status):
     return gaps
 
 
+def _reason(checking, *args):
+    try:
+        checking(*args)
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def _check_stored_signal(signal, profile):
+    for field, allowed in (("evidence_class", rules.EVIDENCE_CLASSES), ("relevance", rules.RELEVANCE)):
+        _choice(signal, field, allowed)
+    check_segment(signal, profile)
+
+
+def damaged(data):
+    """Записи, испорченные ручной правкой: по ним нельзя ни считать, ни строить отчёт."""
+    signals = [(s["signal_id"], _reason(_check_stored_signal, s, data["profile"])) for s in data["signals"]]
+    cards = [(o["opportunity_id"], _reason(opportunity, o, data)) for o in data["opportunities"]]
+    return ["%s: %s" % (name, reason) for name, reason in signals + cards if reason]
+
+
 def problems(data):
     """Чего не хватает, чтобы опираться на исследование."""
-    found = ["profile.%s: не заполнено" % f for f in ("segment", "job", "market")
-             if not data["profile"].get(f)]
+    broken = damaged(data)
+    if broken:
+        return segment_problems(data["profile"]) + broken
+    segments = data["profile"].get("segments")
+    needed = ("market",) if segments else ("segment", "job", "market")
+    found = ["profile.%s: не заполнено" % f for f in needed if not data["profile"].get(f)]
+    found = found + segment_problems(data["profile"])
+    unassigned = [s for s in data["signals"] if s["relevance"] == "high" and not s.get("segment_key")]
+    if segments and unassigned:
+        found = found + ["signals: %d наблюдений целевого сегмента без segment_key" % len(unassigned)]
     if data["signals"] and not data["coverage"]:
         found = found + ["coverage: не записан охват источников"]
-    for item in data["opportunities"]:
+    for item in (o for o in data["opportunities"] if not scoring.is_fix(o)):
+        if segments and not item.get("segment_key"):
+            found = found + ["%s: нужно заполнить segment_key" % item["opportunity_id"]]
         status = scoring.evaluate(item, data["signals"], data["experiments"])["status"]
         found = found + ["%s: нужно заполнить %s" % (item["opportunity_id"], g) for g in _card_gaps(item, status)]
     return found

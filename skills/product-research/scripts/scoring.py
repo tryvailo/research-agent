@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import rules
 
-ORDER = {"validated": 0, "qualified": 1, "adjacent": 2, "hypothesis": 3, "rejected": 4}
+ORDER = {"fix": -1, "validated": 0, "qualified": 1, "adjacent": 2, "hypothesis": 3, "rejected": 4}
 
 
 class ScoringError(ValueError):
@@ -71,9 +71,14 @@ def _latest_result(opportunity_id, experiments):
     return max(reversed(results), key=lambda e: e["date"])["result"] if results else None
 
 
-def _target_only(evidence):
+def same_side(evidence, key):
+    """Покупатели не доказывают спрос продавцов: голос другого сегмента не считается."""
+    return [s for s in evidence if not key or s.get("segment_key") in (None, "", key)]
+
+
+def _target_only(evidence, key):
     """Только люди из целевого сегмента, без похожих рынков."""
-    return [s for s in evidence if s["relevance"] == "high"]
+    return [s for s in evidence if s["relevance"] == "high" and (not key or s.get("segment_key") == key)]
 
 
 def _enough(mode, evidence):
@@ -85,8 +90,8 @@ def _enough(mode, evidence):
     return len(independent_sources(evidence, rules.BUYER_CLASSES)) >= rules.MIN_INDEPENDENT
 
 
-def _status(mode, evidence):
-    if _enough(mode, _target_only(evidence)):
+def _status(mode, evidence, target):
+    if _enough(mode, target):
         return "qualified"
     return "adjacent" if _enough(mode, evidence) else "hypothesis"
 
@@ -106,14 +111,18 @@ def _raw_score(mode, factors):
 
 def evaluate(opportunity, signals, experiments):
     """Вернуть новую карточку с итоговой оценкой, статусом и пояснениями."""
-    mode = opportunity.get("mode")
+    linked = resolve(opportunity.get("signal_ids", []), signals)
+    if is_fix(opportunity):
+        return _fix(opportunity)
+    mode, key = opportunity.get("mode"), opportunity.get("segment_key")
     validate_factors(mode, opportunity.get("factors"))
-    evidence = resolve(opportunity.get("signal_ids", []), signals)
+    evidence = same_side(linked, key)
+    target_evidence = _target_only(evidence, key)
     factors, caps = _apply_caps(mode, opportunity["factors"], evidence)
     customers = len(independent_sources(evidence, rules.FIRST_PARTY))
-    target = len(independent_sources(_target_only(evidence), rules.FIRST_PARTY))
+    target = len(independent_sources(target_evidence, rules.FIRST_PARTY))
     result = _latest_result(opportunity["opportunity_id"], experiments)
-    confidence, status = _confidence(customers, target), _status(mode, evidence)
+    confidence, status = _confidence(customers, target), _status(mode, evidence, target_evidence)
     if result == "confirmed":
         confidence, status = rules.CONFIDENCE_HIGH, "validated"
     score = 0 if result == "rejected" else round(_raw_score(mode, factors) * confidence, 1)
@@ -130,6 +139,15 @@ def evaluate(opportunity, signals, experiments):
     }
 
 
+def is_fix(item):
+    return item.get("decision") == rules.FIX
+
+
+def _fix(item):
+    return {**item, "mode": "features", "factors": {}, "caps": [], "confidence": None, "status": "fix", "score": None,
+            "independent_customers": 0, "target_customers": 0, "independent_sources": 0}
+
+
 def is_message(item):
     """Рассказать о готовом почти ничего не стоит, поэтому такие идеи не сравниваются с работой."""
     return item.get("decision") == "Position"
@@ -138,4 +156,4 @@ def is_message(item):
 def rank(opportunities, signals, experiments):
     """Подтверждённые выше гипотез; внутри группы по баллу. Режимы не смешиваются."""
     results = [evaluate(o, signals, experiments) for o in opportunities]
-    return sorted(results, key=lambda r: (r["mode"], ORDER[r["status"]], is_message(r), -r["score"]))
+    return sorted(results, key=lambda r: (r["mode"], ORDER[r["status"]], is_message(r), -(r["score"] or 0)))
