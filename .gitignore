@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+.coverage
+.DS_Store
+*.log
+# Данные исследований живут в продуктах, а не здесь
+research/
