@@ -50,7 +50,7 @@
 {"opportunity_id":"export-trust","mode":"features","title":"…","segment":"кто","job":"что хочет сделать","trigger":"когда возникает","problem":"что мешает и чего стоит","signal_ids":["s_…"],"counter_signal_ids":["s_…"],"current_state":"есть частично, проверено по коду","alternatives":"как решают сейчас","solution":"минимальное изменение","offer":"как это назвать клиенту","factors":{"frequency":3,"impact":4,"strategic_fit":5,"effort":2},"factor_notes":{"impact":"на чём держится 4","strategic_fit":"…","effort":"почему так дёшево"},"counter_search":"что искал против идеи и что нашёл","critique":"почему может не сработать","experiment":{"hypothesis":"…","audience":"…","baseline":"…","metric":"…","success":"…","stop":"…","days":14},"decision":"Test","review_on":"2030-02-01"}
 ```
 
-`segment_key` нужен, только если в профиле есть `segments`.
+`transfer` нужен, если идея пришла из чужого кейса: см. [case-transfer.md](case-transfer.md). `segment_key` нужен, только если в профиле есть `segments`.
 
 `decision`: `Fix` (ошибка продукта, ниже), `Build` (только после подтверждённого эксперимента), `Test` (нужна проверка), `Position` (уже есть), `Monitor` (рано), `Defer` (не сейчас).
 

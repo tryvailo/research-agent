@@ -32,6 +32,10 @@ DETAILS = (
     ("Кандидаты", "prospects"), ("Что искали против", "counter_search"), ("Основания оценок", "factor_notes"),
     ("Пересмотр", "review_on"),
 )
+TRANSFER_LABELS = (
+    ("Источник", "source"), ("Что переносится", "principle"), ("Чем наш рынок отличается", "differences"),
+    ("Экономика", "economics"), ("Чего система не делает сама", "boundaries"), ("Условия запуска", "gates"),
+)
 MODE_LABELS = {"features": "Идеи", "segments": "Подниши", "niches": "Новые ниши"}
 DECISION_LABELS = {"Build": "Делать", "Test": "Проверить", "Position": "Рассказать", "Monitor": "Наблюдать", "Defer": "Отложить"}
 VOICE_ORDER = {"payment": 0, "behavior": 1, "voice": 2, "vendor_case": 3, "market_fact": 4, "commentary": 5}
@@ -138,12 +142,26 @@ def _fix_card(item):
         escape(item["title"]), _text(item["problem"]), _linked(item["proof"]), _block("Что предлагаем", item["solution"], box=True))
 
 
+def _transfer(case):
+    """Чужой кейс: цифры показываем вместе с тем, от чего они посчитаны."""
+    if not isinstance(case, dict):
+        return ""
+    claims = case.get("claims") if isinstance(case.get("claims"), list) else []
+    rows = [[c.get(f) or "" for f in rules.CLAIM_FIELDS] for c in claims if isinstance(c, dict)]
+    table = _table(("Цифра", "Кто заявил", "От чего считали", "Было до", "Период", "Контрольная группа"), rows) if rows else ""
+    parts = "".join("<li>%s: %s</li>" % (label, _linked(case[key])) for label, key in TRANSFER_LABELS if case.get(key))
+    return "<details><summary>Чужой кейс, из которого взята идея</summary>%s<ul>%s</ul></details>" % (table, parts)
+
+
 def _linked_voices(item, by_id):
     """Голоса карточки. Другую сторону показываем отдельно: она не доказывает этот спрос."""
     linked = [by_id[i] for i in item.get("signal_ids", [])]
     ours = same_side(linked, item.get("segment_key"))
     others = [s for s in linked if s not in ours]
-    return (_voices("Что говорят люди", ours) or "<p class=meta>Голосов не найдено.</p>") + _voices(
+    customers = [s for s in ours if s["evidence_class"] in rules.FIRST_PARTY]
+    market = [s for s in ours if s not in customers]
+    return (_voices("Что говорят люди", customers) or "<p class=meta>Голосов клиентов не найдено.</p>") + _voices(
+        "Что говорит рынок: поставщики, цены, эксперты", market) + _voices(
         "Голоса другой стороны, в оценку не входят", others)
 
 
@@ -156,13 +174,13 @@ def _card(item, by_id):
     chip = "<b class=%s>%s</b> · независимых клиентов %d, из целевого сегмента %d · %s" % (
         item["status"], STATUS_LABELS[item["status"]], item["independent_customers"], item["target_customers"],
         DECISION_LABELS[item["decision"]].lower())
-    return "<article><h3>%s</h3><p class=chip>%s</p><p>%s</p>%s<div class=two>%s%s</div>%s%s%s<details><summary>Подробности и оценка</summary><dl>%s</dl></details></article>" % (
+    return "<article><h3>%s</h3><p class=chip>%s</p><p>%s</p>%s<div class=two>%s%s</div>%s%s%s%s<details><summary>Подробности и оценка</summary><dl>%s</dl></details></article>" % (
         escape(item["title"]), chip, _text(item["problem"]),
         _linked_voices(item, by_id),
         _block("Что уже есть", item.get("current_state")), _block("Что предлагаем", item.get("solution")),
         _block("Почему может не сработать", item.get("critique"), box=True),
         _voices("Голоса против", [by_id[i] for i in item.get("counter_signal_ids", [])]),
-        _plan(item.get("experiment")), details)
+        _plan(item.get("experiment")), _transfer(item.get("transfer")), details)
 
 
 def _summary(items):

@@ -116,12 +116,30 @@ def _unexplained(item):
     return ["factor_notes." + f for f in strong if not notes.get(f)]
 
 
+def _filled(source, field):
+    return isinstance(source.get(field), str) and bool(source[field].strip())
+
+
+def _transfer_gaps(transfer):
+    """Чего не хватает в разборе чужого кейса. Нераскрытое пишут словами «не раскрыто»."""
+    if transfer is None:
+        return []
+    if not isinstance(transfer, dict):
+        return ["transfer: объект с разбором кейса"]
+    gaps = ["transfer." + f for f in rules.TRANSFER_FIELDS if not _filled(transfer, f)]
+    claims = transfer.get("claims")
+    if not isinstance(claims, list) or not claims or not all(isinstance(c, dict) for c in claims):
+        return gaps + ["transfer.claims: список цифр кейса"]
+    return gaps + ["transfer.claims[%d].%s" % (number, f) for number, claim in enumerate(claims, 1)
+                   for f in rules.CLAIM_FIELDS if not _filled(claim, f)]
+
+
 def _card_gaps(item, status):
     test = item.get("experiment")
     test = test if isinstance(test, dict) else {}
     gaps = [f for f in ("critique", "review_on") if not item.get(f)]
     gaps = gaps + ["experiment." + f for f in ("metric", "success", "stop") if not test.get(f)]
-    gaps = gaps + _unexplained(item)
+    gaps = gaps + _unexplained(item) + _transfer_gaps(item.get("transfer"))
     if not item.get("counter_signal_ids") and not item.get("counter_search"):
         gaps = gaps + ["counter_signal_ids или counter_search (что искал против идеи)"]
     if item["decision"] == "Build" and status != "validated":

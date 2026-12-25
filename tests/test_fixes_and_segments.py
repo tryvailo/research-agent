@@ -139,7 +139,7 @@ def test_report_does_not_pass_buyers_off_as_shops(voices, make_opportunity):
     s = voices("buyer", ["a", "b"], summary="Слова покупателя")
     card = make_opportunity(signal_ids=[i["signal_id"] for i in s], segment_key="shop")
     html = report.render({**data({"segments": SEGMENTS}, s, [card]), "coverage": []}, "2030-01-10")
-    assert "Голосов не найдено" in html and "Что говорят люди" not in html
+    assert "Голосов клиентов не найдено" in html and "Что говорят люди" not in html
     assert html.index("Голоса другой стороны, в оценку не входят") < html.index("Слова покупателя")
 
 

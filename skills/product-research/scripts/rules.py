@@ -29,6 +29,9 @@ MODES = {"features": FEATURE_FACTORS, "segments": SEGMENT_FACTORS, "niches": NIC
 # Находка по самому продукту: доказывается проверкой, а не спросом, поэтому баллов у неё нет.
 FIX = "Fix"
 DECISIONS = frozenset({"Build", "Test", "Position", "Monitor", "Defer", FIX})
+# Разбор чужого успеха: без него цифра поставщика превращается в прогноз для своего продукта.
+TRANSFER_FIELDS = ("source", "principle", "differences", "economics", "boundaries", "gates")
+CLAIM_FIELDS = ("claim", "by", "denominator", "baseline", "period", "control")
 EXPERIMENT_RESULTS = frozenset({"confirmed", "rejected", "inconclusive"})
 COVERAGE_STATUSES = frozenset({"ok", "partial", "unavailable"})
 
