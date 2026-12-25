@@ -1,6 +1,7 @@
 """Проверка карточек возможностей, экспериментов и охвата."""
 from __future__ import annotations
 
+import rivals
 import rules
 import scoring
 from signals import check_date
@@ -172,11 +173,11 @@ def problems(data):
     """Чего не хватает, чтобы опираться на исследование."""
     broken = damaged(data)
     if broken:
-        return segment_problems(data["profile"]) + broken
+        return segment_problems(data["profile"]) + rivals.list_problems(data["profile"]) + broken
     segments = data["profile"].get("segments")
     needed = ("market",) if segments else ("segment", "job", "market")
     found = ["profile.%s: не заполнено" % f for f in needed if not data["profile"].get(f)]
-    found = found + segment_problems(data["profile"])
+    found = found + segment_problems(data["profile"]) + rivals.problems(data)
     unassigned = [s for s in data["signals"] if s["relevance"] == "high" and not s.get("segment_key")]
     if segments and unassigned:
         found = found + ["signals: %d наблюдений целевого сегмента без segment_key" % len(unassigned)]

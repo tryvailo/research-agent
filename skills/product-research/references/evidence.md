@@ -39,6 +39,8 @@
 | `published_at` | Дата или `null`, если неизвестна. Поле нельзя пропустить |
 | `signal_type` | `complaint`, `praise`, `feature_request`, `churn`, `workaround`, `price_objection`, `purchase`, `launch`, `price_change`, `comparison`, `other` |
 | `relevance` | `high`: видно, что автор из целевого сегмента, та же роль и ситуация. `medium`: та же проблема, но роль неизвестна или другая. `low`: другой рынок, хранится, но не считается |
+| `subject` | О каком продукте речь. Пиши так же, как `name` в `competitors` |
+| `cause` | Почему человек недоволен: `bug`, `gap`, `choice`, `price`, `service`. Не уверен — пропусти |
 | `segment_key` | Ключ из `segments` профиля, если сторон несколько. Кто говорит, а не о чём |
 | `status` | `open`, `fixed`, `unknown`. Для `fixed` дай `status_url`. При повторной проверке пропусти поле, если статус не выяснял |
 | `budget` | Только раскрытая сумма и кто её раскрыл |

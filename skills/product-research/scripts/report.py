@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 
+import rivals
 import rules
 from records import watermarks
 from scoring import independent_sources, is_fix, is_message, rank, same_side
@@ -201,6 +202,35 @@ def report_period(profile):
     return months if isinstance(months, int) and not isinstance(months, bool) and months > 0 else 12
 
 
+def _rival_card(rival, row, signals):
+    ours = rivals.signals_of(rival, signals)
+    causes = ", ".join("%s: %d" % (rules.CAUSES[c], n) for c, n in row["causes"].items())
+    chip = "%s · клиентов %d, недовольны %d, ушли %d" % (rules.RIVAL_TYPES[row["type"]], row["customers"], row["unhappy"], row["left"])
+    praise = [s for s in ours if s.get("signal_type") == "praise"]
+    return "<article><h3>%s</h3><p class=chip>%s</p>%s%s%s%s%s</article>" % (
+        escape(rival["name"]), chip, _block("Вывод", rival.get("insight"), box=True),
+        _block("Причины", causes), _voices("Чем недовольны", rivals.negative(ours)),
+        _block("Почему жалоб нет", rival.get("complaints_note")), _voices("За что хвалят", praise))
+
+
+def _rivals_section(data):
+    """Недовольство клиентов по каждому конкуренту и то, что болит сразу у нескольких."""
+    found = rivals.summary(data)
+    by_name = {r["name"]: r for r in rivals.listed(data["profile"])}
+    if not by_name:
+        return ""
+    rows = [(r["name"], rules.RIVAL_TYPES[r["type"]], r["customers"], r["unhappy"], r["left"],
+             ", ".join("%s (%d)" % (t["theme"], t["customers"]) for t in r["themes"][:3]) or "не найдено") for r in found["rivals"]]
+    table = _table(("Конкурент", "Тип", "Клиентов", "Недовольны", "Ушли", "Чем недовольны чаще"), rows)
+    shared = "".join("<li>%s: %s, недовольных %d</li>" % (escape(g["theme"]), escape(", ".join(g["rivals"])), g["customers"])
+                     for g in found["shared"])
+    common = "<h3>Общая боль рынка</h3><p>На это жалуются у нескольких конкурентов сразу.</p><ul>%s</ul>" % shared if shared else ""
+    cards = "".join(_rival_card(by_name[r["name"]], r, data["signals"]) for r in found["rivals"]
+                    if r["customers"] or by_name[r["name"]].get("insight") or by_name[r["name"]].get("complaints_note"))
+    return ("<h2>Чем недовольны клиенты конкурентов</h2><p>Числа описывают прочитанные отзывы, а не всех клиентов."
+            "</p>%s%s%s" % (table, common, cards))
+
+
 def _limits(data, numbers):
     """Что не удалось услышать. Стоит до таблиц, потому что меняет доверие к выводам."""
     gaps = ["%s, %s: %s" % (c["source"], c["pass"], c["note"]) for c in data["coverage"]
@@ -237,7 +267,7 @@ def render(data, day, lead=""):
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%s</title><style>%s</style></head><body><main>
 <h1>%s</h1><p class="meta">%s. Наблюдений %d, из них от клиентов %d. Независимых источников %d, из целевого сегмента %d.</p>
-%s%s%s
+%s%s%s%s
 <h2>Насколько этому верить</h2><p>Частоты описывают собранную выборку, а не весь рынок.</p>%s%s
 </main></body></html>
 """ % (title, STYLE_FILE.read_text(encoding="utf-8"), title, _day(day), numbers["total"], numbers["first_party"],
@@ -245,4 +275,5 @@ def render(data, day, lead=""):
        '<p class="lead">%s</p>' % escape(lead) if lead else "", first,
        sections or "<p>%s Охват проверки указан ниже.</p>" % (
            "Идей с доказательствами пока нет." if fixes else "Значимых сигналов нет."),
+       _rivals_section(data),
        _limits(data, numbers), _sample(data, numbers))

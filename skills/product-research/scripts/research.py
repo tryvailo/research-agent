@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""База исследования: init, add, find, stats, score, watermarks, check, report."""
+"""База исследования: init, add, find, stats, rivals, score, watermarks, check, report."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import records
 import report
+import rivals
 import scoring
 import store
 from signals import check_date, merge_signals, normalize_signal
@@ -71,6 +72,18 @@ def stats(root, _args):
     return 0
 
 
+def _stop_if(broken):
+    if broken:
+        raise store.StoreError("исправьте записи: %s" % "; ".join(broken))
+
+
+def compare(root, _args):
+    data = store.load(root)
+    _stop_if(rivals.list_problems(data["profile"]))
+    show(rivals.summary(data))
+    return 0
+
+
 def find(root, args):
     theme, text = (args.theme or "").lower(), (args.text or "").lower()
     found = [s for s in store.load(root)["signals"]
@@ -105,9 +118,7 @@ def make_report(root, args):
     day = check_date(args.date, "date")
     path = root / "runs" / day / "report.html"
     data = store.load(root)
-    broken = records.damaged(data)
-    if broken:
-        raise store.StoreError("исправьте записи: %s" % "; ".join(broken))
+    _stop_if(rivals.list_problems(data["profile"]) + records.damaged(data))
     store.write_text(path, report.render(data, day, args.lead))
     show({"report": str(path)})
     return 0
@@ -129,7 +140,7 @@ def build_parser():
     finding.add_argument("--theme")
     finding.add_argument("--text")
     finding.set_defaults(run=find)
-    for name, handler in (("stats", stats), ("score", score), ("watermarks", watermarks), ("check", check)):
+    for name, handler in (("stats", stats), ("rivals", compare), ("score", score), ("watermarks", watermarks), ("check", check)):
         commands.add_parser(name).set_defaults(run=handler)
     reporting = commands.add_parser("report")
     reporting.add_argument("--date", default=date.today().isoformat())

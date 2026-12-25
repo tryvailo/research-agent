@@ -17,6 +17,12 @@ SIGNAL_TYPES = frozenset({
     "complaint", "praise", "feature_request", "churn", "workaround",
     "price_objection", "purchase", "launch", "price_change", "comparison", "other",
 })
+# Недовольство: человек жалуется, уходит, спорит о цене или обходит продукт стороной.
+NEGATIVE_TYPES = frozenset({"complaint", "churn", "price_objection", "workaround"})
+# Почему человек недоволен. Сбой починят, а решение компании или цена останутся.
+CAUSES = {"bug": "сбой", "gap": "нет нужного", "choice": "решение компании", "price": "цена и условия",
+          "service": "поддержка"}
+RIVAL_TYPES = {"direct": "прямой", "adjacent": "смежный", "manual": "ручной способ"}
 RELEVANCE = frozenset({"high", "medium", "low"})
 STATUSES = frozenset({"open", "fixed", "unknown"})
 INTERNAL_SOURCE = "internal"

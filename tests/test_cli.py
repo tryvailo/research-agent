@@ -72,7 +72,8 @@ def test_full_cycle(workspace, tmp_path, capsys, make_signal, make_opportunity):
     assert code == 0 and json.loads(out)[0]["status"] == "qualified"
     assert "profile.segment" in run(capsys, "--root", root, "check")[1]
     profile = json.loads((workspace / "profile.json").read_text(encoding="utf-8"))
-    filled = {**profile, "segment": "бухгалтеры", "job": "сдать отчёт", "market": "UK"}
+    filled = {**profile, "segment": "бухгалтеры", "job": "сдать отчёт", "market": "UK",
+              "competitors": [{"name": "Rival", "type": "direct", "complaints_note": "Прочитано 20 отзывов, жалоб нет"}]}
     (workspace / "profile.json").write_text(json.dumps(filled), encoding="utf-8")
     assert run(capsys, "--root", root, "check")[0] == 0
     code, out, _ = run(capsys, "--root", root, "report", "--date", "2030-01-10")

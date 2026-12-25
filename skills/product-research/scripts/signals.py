@@ -14,6 +14,7 @@ ENUMS = {
     "signal_type": rules.SIGNAL_TYPES,
     "relevance": rules.RELEVANCE,
     "status": rules.STATUSES,
+    "cause": frozenset(rules.CAUSES),
 }
 IDENTITY = frozenset({"signal_id", "history", "checked_at"})
 
