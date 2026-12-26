@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: forum-quote
+expected_outcome: |
+  Ушла только marta_k. igor77 её процитировал, сам он остаётся.
+context:
+  scaffold_script: place-files.sh

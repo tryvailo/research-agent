@@ -35,6 +35,10 @@ MODES = {"features": FEATURE_FACTORS, "segments": SEGMENT_FACTORS, "niches": NIC
 # Находка по самому продукту: доказывается проверкой, а не спросом, поэтому баллов у неё нет.
 FIX = "Fix"
 DECISIONS = frozenset({"Build", "Test", "Position", "Monitor", "Defer", FIX})
+# Решения, по которым владелец начнёт действовать: их доказательства сверяют с источником ещё раз.
+ACTIVE_DECISIONS = frozenset({"Build", "Test", "Position"})
+VERIFY_RESULTS = ("confirmed", "wrong", "gone")
+SHOWN_VOICES = 4
 # Разбор чужого успеха: без него цифра поставщика превращается в прогноз для своего продукта.
 TRANSFER_FIELDS = ("source", "principle", "differences", "economics", "boundaries", "gates")
 CLAIM_FIELDS = ("claim", "by", "denominator", "baseline", "period", "control")

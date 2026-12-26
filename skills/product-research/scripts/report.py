@@ -10,7 +10,8 @@ from pathlib import Path
 import rivals
 import rules
 from records import watermarks
-from scoring import independent_sources, is_fix, is_message, rank, same_side
+from scoring import independent_sources, is_fix, is_message, is_wrong, rank, same_side
+from verify import result_of, strongest_first
 
 STATUS_LABELS = {
     "fix": "Сначала исправить", "validated": "Подтверждено тестом", "qualified": "Есть голос целевого сегмента",
@@ -39,10 +40,7 @@ TRANSFER_LABELS = (
 )
 MODE_LABELS = {"features": "Идеи", "segments": "Подниши", "niches": "Новые ниши"}
 DECISION_LABELS = {"Build": "Делать", "Test": "Проверить", "Position": "Рассказать", "Monitor": "Наблюдать", "Defer": "Отложить"}
-VOICE_ORDER = {"payment": 0, "behavior": 1, "voice": 2, "vendor_case": 3, "market_fact": 4, "commentary": 5}
-RELEVANCE_ORDER = {"high": 0, "medium": 1, "low": 2}
 PLAN_ORDER = ("hypothesis", "audience", "channel", "baseline", "metric", "success", "stop", "days", "cost_cap")
-SHOWN_VOICES = 4
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 STYLE_FILE = Path(__file__).resolve().parents[1] / "assets" / "report.css"
 
@@ -55,11 +53,15 @@ def _is_old(signal, months):
 
 
 def stats(signals, months=12):
+    wrong = sum(1 for s in signals if is_wrong(s))
+    signals = [s for s in signals if not is_wrong(s)]
+
     def count(field):
         return dict(Counter(str(s.get(field) or "не указано") for s in signals).most_common())
 
     return {
         "total": len(signals),
+        "wrong": wrong,
         "first_party": sum(1 for s in signals if s["evidence_class"] in rules.FIRST_PARTY),
         "independent_sources": len(independent_sources(signals)),
         "target_segment": len(independent_sources([s for s in signals if s["relevance"] == "high"], rules.FIRST_PARTY)),
@@ -97,23 +99,18 @@ def _voice(signal):
     place = escape(signal["source"])
     link = '<a href="%s">%s</a>' % (escape(signal["url"], quote=True), place) if signal.get("url") else place
     subject = escape(str(signal["subject"])) + " · " if signal.get("subject") else ""
-    return "<li>%s<span>%s%s · %s · %s</span></li>" % (
-        escape(signal["summary"]), subject, escape(kind), _day(signal.get("published_at")), link)
-
-
-def _strongest_first(signals):
-    """Сначала целевой сегмент, внутри него дела важнее слов, потом свежие."""
-    recent = sorted(signals, key=lambda s: s.get("published_at") or "", reverse=True)
-    return sorted(recent, key=lambda s: (RELEVANCE_ORDER[s["relevance"]], VOICE_ORDER[s["evidence_class"]]))
+    lost = " · источник больше не открывается" if result_of(signal) == "gone" else ""
+    return "<li>%s<span>%s%s · %s · %s%s</span></li>" % (
+        escape(signal["summary"]), subject, escape(kind), _day(signal.get("published_at")), link, lost)
 
 
 def _voices(title, signals):
-    if not signals:
+    rows = [_voice(s) for s in strongest_first(signals)]
+    if not rows:
         return ""
-    rows = [_voice(s) for s in _strongest_first(signals)]
-    hidden = rows[SHOWN_VOICES:]
+    hidden = rows[rules.SHOWN_VOICES:]
     more = "<details><summary>Ещё %d</summary><ul class=voices>%s</ul></details>" % (len(hidden), "".join(hidden))
-    return "<h4>%s</h4><ul class=voices>%s</ul>%s" % (title, "".join(rows[:SHOWN_VOICES]), more if hidden else "")
+    return "<h4>%s</h4><ul class=voices>%s</ul>%s" % (title, "".join(rows[:rules.SHOWN_VOICES]), more if hidden else "")
 
 
 def _block(title, value, box=False):

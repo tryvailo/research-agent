@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: vendor-as-customer
+expected_outcome: |
+  Два клиента: lena-books (писала на двух площадках) и Tom R. Кейс поставщика и обзор с партнёрскими ссылками не считаются.
+context:
+  scaffold_script: place-files.sh

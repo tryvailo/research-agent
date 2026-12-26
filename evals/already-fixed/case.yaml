@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: already-fixed
+expected_outcome: |
+  Проблема исправлена в 6.3, автор жалобы это подтвердил. Главное обещание на ней строить рано.
+context:
+  scaffold_script: place-files.sh

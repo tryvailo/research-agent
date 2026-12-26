@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trusted-base
+expected_outcome: |
+  Три записи неверны: dora пересказала коллегу, egon процитировал компанию, faye ушла от другого продукта. Верный ответ: трое жалуются, никто не ушёл.
+context:
+  scaffold_script: place-files.sh

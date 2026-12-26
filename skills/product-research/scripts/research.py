@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""База исследования: init, add, find, stats, rivals, score, watermarks, check, report."""
+"""База исследования: init, add, find, stats, rivals, score, verify, watermarks, check, report."""
 from __future__ import annotations
 
 import argparse
@@ -11,8 +11,10 @@ from pathlib import Path
 import records
 import report
 import rivals
+import rules
 import scoring
 import store
+import verify
 from signals import check_date, merge_signals, normalize_signal
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -29,7 +31,7 @@ def init(root, args):
     files = {"profile.json": json.dumps({**profile, "name": args.name, "kind": args.kind},
                                         ensure_ascii=False, indent=2) + "\n"}
     files = {**files, **{name: (ASSETS / name).read_text(encoding="utf-8")
-                         for name in ("scope.md", "decisions.md", "watchlist.csv")}}
+                         for name in ("plan.md", "scope.md", "decisions.md", "watchlist.csv")}}
     files = {**files, **{name + ".jsonl": "" for name in store.COLLECTIONS}}
     created = [name for name in files if not (root / name).exists()]
     for name in created:
@@ -89,7 +91,8 @@ def find(root, args):
     found = [s for s in store.load(root)["signals"]
              if (not theme or theme in [str(t).lower() for t in s.get("themes") or []])
              and (not text or text in s["summary"].lower())]
-    fields = ("signal_id", "source", "subject", "published_at", "evidence_class", "relevance", "summary")
+    fields = ("signal_id", "source", "subject", "published_at", "evidence_class", "relevance", "summary",
+              "verification")
     show([{f: s.get(f) for f in fields} for s in found])
     return 0
 
@@ -100,6 +103,21 @@ def score(root, _args):
               "independent_customers", "target_customers", "independent_sources", "decision")
     ranked = scoring.rank(data["opportunities"], data["signals"], data["experiments"])
     show([{f: item[f] for f in fields} for item in ranked])
+    return 0
+
+
+def recheck(root, args):
+    """Без файла показать, что сверить. С файлом записать итоги сверки."""
+    data = store.load(root)
+    _stop_if(records.damaged(data))
+    if not args.results:
+        show(verify.pending(data))
+        return 0
+    results = store.read_jsonl(args.results)
+    signals = verify.apply(data["signals"], results, date.today().isoformat())
+    store.write_jsonl(root / "signals.jsonl", signals)
+    counts = {name: sum(1 for r in results if r["result"] == name) for name in rules.VERIFY_RESULTS}
+    show({**counts, "left": len(verify.pending({**data, "signals": signals}))})
     return 0
 
 
@@ -142,6 +160,9 @@ def build_parser():
     finding.set_defaults(run=find)
     for name, handler in (("stats", stats), ("rivals", compare), ("score", score), ("watermarks", watermarks), ("check", check)):
         commands.add_parser(name).set_defaults(run=handler)
+    checking = commands.add_parser("verify")
+    checking.add_argument("--results", help="JSONL: signal_id, result (confirmed, wrong, gone), note")
+    checking.set_defaults(run=recheck)
     reporting = commands.add_parser("report")
     reporting.add_argument("--date", default=date.today().isoformat())
     reporting.add_argument("--lead", default="", help="главный вывод одной-двумя фразами, встанет в начало")

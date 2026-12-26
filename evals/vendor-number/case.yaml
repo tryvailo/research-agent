@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: vendor-number
+expected_outcome: |
+  Цифра только от тех, кто открыл письмо, базового значения нет. Сразу строить нельзя, нужен дешёвый тест.
+context:
+  scaffold_script: place-files.sh

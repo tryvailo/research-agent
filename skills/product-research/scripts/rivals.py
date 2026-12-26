@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import rules
-from scoring import independent_sources
+from scoring import independent_sources, is_wrong
 
 TOP_THEMES = 5
 NO_THEME = "без темы"
@@ -45,11 +45,11 @@ def signals_of(rival, signals):
     """Слова клиентов об этом конкуренте."""
     names = _names(rival)
     return [s for s in signals if _key(s.get("subject")) in names and s["evidence_class"] in rules.FIRST_PARTY
-            and s["relevance"] != "low"]
+            and s["relevance"] != "low" and not is_wrong(s)]
 
 
 def negative(signals):
-    return [s for s in signals if s.get("signal_type") in rules.NEGATIVE_TYPES]
+    return [s for s in signals if s.get("signal_type") in rules.NEGATIVE_TYPES and not is_wrong(s)]
 
 
 def _people(signals):

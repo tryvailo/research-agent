@@ -4,6 +4,7 @@ from __future__ import annotations
 import rivals
 import rules
 import scoring
+import verify
 from signals import check_date
 
 
@@ -135,13 +136,13 @@ def _transfer_gaps(transfer):
                    for f in rules.CLAIM_FIELDS if not _filled(claim, f)]
 
 
-def _card_gaps(item, status):
+def _card_gaps(item, status, against):
     test = item.get("experiment")
     test = test if isinstance(test, dict) else {}
     gaps = [f for f in ("critique", "review_on") if not item.get(f)]
     gaps = gaps + ["experiment." + f for f in ("metric", "success", "stop") if not test.get(f)]
     gaps = gaps + _unexplained(item) + _transfer_gaps(item.get("transfer"))
-    if not item.get("counter_signal_ids") and not item.get("counter_search"):
+    if not against and not item.get("counter_search"):
         gaps = gaps + ["counter_signal_ids или counter_search (что искал против идеи)"]
     if item["decision"] == "Build" and status != "validated":
         gaps = gaps + ["подтверждённый эксперимент для решения Build, до него ставьте Test"]
@@ -169,6 +170,13 @@ def damaged(data):
     return ["%s: %s" % (name, reason) for name, reason in signals + cards if reason]
 
 
+def _unfinished(data):
+    steps = sum(1 for line in data.get("plan", "").splitlines() if line.lstrip().startswith("- [ ]"))
+    unverified = len(verify.pending(data))
+    return (["plan.md: не закрыто шагов: %d" % steps] if steps else []) + (
+        ["сверка с источником: осталось %d наблюдений, смотри research.py verify" % unverified] if unverified else [])
+
+
 def problems(data):
     """Чего не хватает, чтобы опираться на исследование."""
     broken = damaged(data)
@@ -187,5 +195,6 @@ def problems(data):
         if segments and not item.get("segment_key"):
             found = found + ["%s: нужно заполнить segment_key" % item["opportunity_id"]]
         status = scoring.evaluate(item, data["signals"], data["experiments"])["status"]
-        found = found + ["%s: нужно заполнить %s" % (item["opportunity_id"], g) for g in _card_gaps(item, status)]
-    return found
+        against = [s for s in scoring.resolve(item.get("counter_signal_ids", []), data["signals"]) if not scoring.is_wrong(s)]
+        found = found + ["%s: нужно заполнить %s" % (item["opportunity_id"], g) for g in _card_gaps(item, status, against)]
+    return found + _unfinished(data)

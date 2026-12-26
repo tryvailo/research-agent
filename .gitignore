@@ -5,3 +5,4 @@ __pycache__/
 *.log
 # Данные исследований живут в продуктах, а не здесь
 research/
+!evals/**/research/

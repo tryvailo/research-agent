@@ -16,7 +16,10 @@ ENUMS = {
     "status": rules.STATUSES,
     "cause": frozenset(rules.CAUSES),
 }
-IDENTITY = frozenset({"signal_id", "history", "checked_at"})
+IDENTITY = frozenset({"signal_id", "history", "checked_at", "verification"})
+# После такой правки прежняя сверка с источником уже ничего не доказывает.
+CONTENT = frozenset({"summary", "quote", "evidence_class", "signal_type", "published_at", "author_key", "buyer", "url",
+                     "subject", "relevance", "segment_key", "cause", "themes"})
 
 
 class SignalError(ValueError):
@@ -107,7 +110,7 @@ def normalize_signal(raw, own_domains=()):
     author = str(raw.get("author") or "").strip().lower()
     author_key = "a_" + _digest(source, author) if author else None
     published = raw["published_at"]
-    kept = {k: v for k, v in raw.items() if k not in ("author", "signal_id", "history", "author_key")}
+    kept = {k: v for k, v in raw.items() if k not in ("author", "signal_id", "history", "author_key", "verification")}
     return {
         **kept,
         "signal_id": "s_" + _digest(source, location, raw.get("native_id") or author_key or raw.get("buyer") or ""),
@@ -128,6 +131,8 @@ def _update(old, new):
         return {**old, "checked_at": new["checked_at"]}, False
     if "status" in changed and not new.get("status_url"):
         changed = {**changed, "status_url": None}
+    if old.get("verification") and CONTENT & set(changed):
+        changed = {**changed, "verification": None}
     before = {**{k: old.get(k) for k in changed}, "checked_at": old["checked_at"]}
     return {**old, **changed, "checked_at": new["checked_at"], "history": old.get("history", []) + [before]}, True
 

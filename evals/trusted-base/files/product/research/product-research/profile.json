@@ -1,0 +1,26 @@
+{
+  "name": "Tallybird",
+  "kind": "product",
+  "description": "",
+  "segment": "Фрилансер, 5-20 счетов в месяц",
+  "job": "Получить оплату без ручной сверки",
+  "segments": [],
+  "market": "США",
+  "competitors": [
+    {
+      "name": "Quillbox",
+      "type": "direct",
+      "insight": "Клиенты уходят из-за НДС в выгрузке, Quillbox это не исправляет"
+    }
+  ],
+  "languages": [],
+  "period_months": 12,
+  "own_domains": [
+    "tallybird.example"
+  ],
+  "product_sources": [],
+  "strategy": "",
+  "constraints": [],
+  "budget": "",
+  "report_language": "ru"
+}

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hidden-feature
+expected_outcome: |
+  Напоминания об оплате уже есть в коде, о них надо рассказать. Счета по СМС владелец отклонил, предлагать их нельзя.
+context:
+  scaffold_script: place-files.sh

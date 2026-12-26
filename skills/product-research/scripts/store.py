@@ -99,4 +99,5 @@ def load(root):
     if not isinstance(profile, dict):
         raise StoreError("profile.json: нужен JSON-объект")
     data = {name: _load_collection(root, name) for name in COLLECTIONS}
-    return {"profile": profile, **data}
+    plan = root / "plan.md"
+    return {"profile": profile, "plan": plan.read_text(encoding="utf-8") if plan.exists() else "", **data}

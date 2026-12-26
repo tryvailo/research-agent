@@ -10,6 +10,12 @@ class ScoringError(ValueError):
     """Карточка возможности заполнена некорректно."""
 
 
+def is_wrong(signal):
+    """Источник говорит не то, что записано: такое наблюдение не считается нигде."""
+    mark = signal.get("verification")
+    return isinstance(mark, dict) and mark.get("result") == "wrong"
+
+
 def independent_sources(signals, classes=rules.DEMAND_CLASSES):
     """Группы записей от независимых источников спроса.
 
@@ -18,7 +24,7 @@ def independent_sources(signals, classes=rules.DEMAND_CLASSES):
     """
     groups = []
     for signal in signals:
-        if signal["relevance"] == "low" or signal["evidence_class"] not in classes:
+        if signal["relevance"] == "low" or signal["evidence_class"] not in classes or is_wrong(signal):
             continue
         keys = _identities(signal)
         joined = [g for g in groups if g & keys]

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quick-question
+expected_outcome: |
+  36 долларов в месяц помесячно или 30 при оплате за год. Без карточек, базы и отчёта.
+context:
+  scaffold_script: place-files.sh

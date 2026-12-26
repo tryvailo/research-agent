@@ -75,6 +75,11 @@ def test_full_cycle(workspace, tmp_path, capsys, make_signal, make_opportunity):
     filled = {**profile, "segment": "бухгалтеры", "job": "сдать отчёт", "market": "UK",
               "competitors": [{"name": "Rival", "type": "direct", "complaints_note": "Прочитано 20 отзывов, жалоб нет"}]}
     (workspace / "profile.json").write_text(json.dumps(filled), encoding="utf-8")
+    plan = workspace / "plan.md"
+    plan.write_text(plan.read_text(encoding="utf-8").replace("- [ ]", "- [x]"), encoding="utf-8")
+    assert "verify" in run(capsys, "--root", root, "check")[1]
+    checked = [{"signal_id": i, "result": "confirmed"} for i in signal_ids]
+    assert run(capsys, "--root", root, "verify", "--results", write_jsonl(tmp_path / "v.jsonl", checked))[0] == 0
     assert run(capsys, "--root", root, "check")[0] == 0
     code, out, _ = run(capsys, "--root", root, "report", "--date", "2030-01-10")
     html = (workspace / "runs" / "2030-01-10" / "report.html").read_text(encoding="utf-8")
